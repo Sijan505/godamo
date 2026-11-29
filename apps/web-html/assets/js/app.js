@@ -8,22 +8,30 @@ import { icon } from './icons.js';
 import { formatAD, isoToBSLongNepali, nepalTodayISO } from './nepali-date.js';
 import { FIELD_ROLES, ROLE_LABELS, canAccess, isActive, landingPath, navFor } from './navigation.js';
 import { renderDashboard } from './pages/dashboard.js';
-import { logo, openDialog, toast, trapFocus } from './ui.js';
+import { renderInvoices } from './pages/invoices.js';
+import { renderParties } from './pages/parties.js';
+import { renderPayments } from './pages/payments.js';
+import { renderPurchases } from './pages/purchases.js';
+import { renderReports } from './pages/reports.js';
+import { renderSalesOrders } from './pages/sales-orders.js';
+import { renderSettings } from './pages/settings.js';
+import { renderStock } from './pages/stock.js';
+import { closeAllDialogs, logo, openDialog, toast, trapFocus } from './ui.js';
 
 const COLLAPSE_KEY = 'godamo.sidebarCollapsed';
 const root = document.getElementById('root');
 
-/** Page title (for <title>) and how to draw each page. */
+/** Page title (for <title>) and how to draw each page: render(main, me) may return a cleanup function. */
 const PAGES = {
   '/dashboard': { title: 'Dashboard', render: renderDashboard },
-  '/sales/orders': comingSoon('Sales orders', 'Book, confirm and track orders from salesmen and the office.'),
-  '/sales/invoices': comingSoon('Invoices', 'Issue VAT invoices, print them and see what is paid or overdue.'),
-  '/purchases': comingSoon('Purchases', 'Enter supplier bills; stock and the supplier ledger update automatically.'),
-  '/stock': comingSoon('Stock', 'Stock by godown, transfers, adjustments, counts and expiry.'),
-  '/parties': comingSoon('Parties', 'Customers and suppliers, credit limits, ledgers and reminders.'),
-  '/payments': comingSoon('Payments', 'Receipts, cheques, supplier payments and cash handovers.'),
-  '/reports': comingSoon('Reports', 'Ageing, outstanding, collections and stock reports.'),
-  '/settings': comingSoon('Settings', 'Company, users, price tiers and credit-control settings.'),
+  '/sales/orders': { title: 'Sales orders', render: renderSalesOrders },
+  '/sales/invoices': { title: 'Invoices', render: renderInvoices },
+  '/purchases': { title: 'Purchases', render: renderPurchases },
+  '/stock': { title: 'Stock', render: renderStock },
+  '/parties': { title: 'Parties', render: renderParties },
+  '/payments': { title: 'Payments', render: renderPayments },
+  '/reports': { title: 'Reports', render: renderReports },
+  '/settings': { title: 'Settings', render: renderSettings },
 };
 
 let me = null;
@@ -373,6 +381,7 @@ function passwordField(name, label, autocomplete) {
 // ─── Pages ──────────────────────────────────────────────────────────────────
 
 function renderPage() {
+  closeAllDialogs();
   cleanupPage?.();
   cleanupPage = null;
   const main = root.querySelector('#main');
@@ -390,7 +399,7 @@ function renderPage() {
     return;
   }
   document.title = `${page.title} · Godamo`;
-  cleanupPage = page.render(main) ?? null;
+  cleanupPage = page.render(main, me) ?? null;
 }
 
 function noAccess() {
@@ -408,25 +417,6 @@ function notFound() {
     <p class="muted">The page you are looking for does not exist.</p>
     <a href="${landingPath(me.role)}" data-link class="btn btn-primary">Go to my home page</a>
   </div>`;
-}
-
-/** Placeholder for sections that arrive in a later step. */
-function comingSoon(title, description) {
-  return {
-    title,
-    render(main) {
-      main.innerHTML = `<div class="page-inner narrow">
-        <h1 class="page-title">${esc(title)}</h1>
-        <div class="card">
-          <div class="card-content coming-soon">
-            <span class="icon-circle secondary">${icon('Construction', 'size-6')}</span>
-            <p class="title">Coming in the next step</p>
-            <p class="muted">${esc(description)}</p>
-          </div>
-        </div>
-      </div>`;
-    },
-  };
 }
 
 /** Salesmen and drivers work in the mobile Field app, not the office web app. */
@@ -459,18 +449,27 @@ document.addEventListener('click', (e) => {
   const url = new URL(link.href, window.location.href);
   if (url.origin !== window.location.origin) return;
   e.preventDefault();
-  const target = url.pathname === '/sales' ? '/sales/orders' : url.pathname;
-  if (target !== window.location.pathname) history.pushState(null, '', target);
+  const target = (url.pathname === '/sales' ? '/sales/orders' : url.pathname) + url.search;
+  if (target !== window.location.pathname + window.location.search) history.pushState(null, '', target);
   refreshNav();
   renderPage();
   root.querySelector('#main')?.focus({ preventScroll: true });
   window.scrollTo(0, 0);
 });
 
-window.addEventListener('popstate', () => {
+// Filter bars are forms for layout only: Enter must not reload the page.
+document.addEventListener('submit', (e) => {
+  if (e.target.classList?.contains('toolbar')) e.preventDefault();
+});
+
+// Back/forward, and pages that switch view themselves (see go() in kit.js).
+const onNavigate = () => {
   if (!me || FIELD_ROLES.includes(me.role)) return;
   refreshNav();
   renderPage();
-});
+  window.scrollTo(0, 0);
+};
+window.addEventListener('popstate', onNavigate);
+window.addEventListener('godamo:navigate', onNavigate);
 
 start();

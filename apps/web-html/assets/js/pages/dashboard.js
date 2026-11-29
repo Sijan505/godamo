@@ -113,8 +113,8 @@ function content(d) {
     </section>
 
     <section aria-label="Needs attention" class="grid-alerts">
-      ${alertLink('/parties', d.pendingCreditApprovals, 'Credit approvals waiting', 'BadgeCheck')}
-      ${alertLink('/payments', d.pendingHandovers, 'Cash handovers to verify', 'Receipt')}
+      ${alertLink('/parties?tab=approvals', d.pendingCreditApprovals, 'Credit approvals waiting', 'BadgeCheck')}
+      ${alertLink('/payments?tab=handovers', d.pendingHandovers, 'Cash handovers to verify', 'Receipt')}
     </section>
 
     <div class="grid-split">

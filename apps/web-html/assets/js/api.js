@@ -67,6 +67,20 @@ export async function apiFetch(path, init = {}) {
   return text ? JSON.parse(text) : undefined;
 }
 
+/** Downloads a file (PDF, Excel) from the API as a Blob, with the same session handling. */
+export async function apiBlob(path) {
+  const url = `/api/v1${path.startsWith('/') ? path : `/${path}`}`;
+  const init = { headers: { accept: '*/*' } };
+  let res = await send(url, init);
+  if (res.status === 401 && (await refreshSession())) res = await send(url, init);
+  if (res.status === 401) {
+    redirectToLogin();
+    throw await errorFrom(res);
+  }
+  if (!res.ok) throw await errorFrom(res);
+  return res.blob();
+}
+
 /** The logged-in user: { id, name, phone, email, role, tenantName, tenantCode, … }. */
 export function getMe() {
   return apiFetch('/auth/me');

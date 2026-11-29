@@ -38,46 +38,63 @@ export function toast(message, { type = 'info', ms = 4000 } = {}) {
   setTimeout(() => el.remove(), ms);
 }
 
+const dialogStack = [];
+const dialogClosers = new Map();
+
+/** Closes every open dialog (used when the page changes). */
+export function closeAllDialogs() {
+  [...dialogStack].reverse().forEach((box) => dialogClosers.get(box)?.());
+}
+
 /**
  * Opens a modal dialog built from `html`. Escape, the close button and a
  * click outside close it; focus moves into it and back afterwards.
  * Returns { root, close }.
  */
-export function openDialog(html, { label, onClose } = {}) {
+export function openDialog(html, { label, onClose, wide = false } = {}) {
   const opener = document.activeElement;
   const overlay = document.createElement('div');
   overlay.className = 'overlay';
   const box = document.createElement('div');
-  box.className = 'dialog';
+  box.className = wide ? 'dialog wide' : 'dialog';
   box.setAttribute('role', 'dialog');
   box.setAttribute('aria-modal', 'true');
   if (label) box.setAttribute('aria-labelledby', label);
   box.innerHTML = `${html}<button type="button" class="dialog-close" data-close>${icon('X')}<span class="sr-only">Close</span></button>`;
 
+  let closed = false;
   const close = () => {
+    if (closed) return;
+    closed = true;
     overlay.remove();
     box.remove();
     document.removeEventListener('keydown', onKey);
+    dialogStack.splice(dialogStack.indexOf(box), 1);
+    dialogClosers.delete(box);
     onClose?.();
-    opener?.focus?.();
+    if (opener?.isConnected) opener.focus?.();
   };
+  // Only the top dialog reacts when several are stacked.
   const onKey = (e) => {
+    if (dialogStack[dialogStack.length - 1] !== box) return;
     if (e.key === 'Escape') close();
     if (e.key === 'Tab') trapFocus(box, e);
   };
+  dialogStack.push(box);
+  dialogClosers.set(box, close);
   overlay.addEventListener('click', close);
   box.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]')) close();
   });
   document.addEventListener('keydown', onKey);
   document.body.append(overlay, box);
-  box.querySelector('input, button:not([data-close])')?.focus();
+  box.querySelector('input:not([type=hidden]), select, textarea, button:not([data-close])')?.focus();
   return { root: box, close };
 }
 
 /** Keeps Tab / Shift+Tab inside `container`. */
 export function trapFocus(container, e) {
-  const items = [...container.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), [tabindex]:not([tabindex="-1"])')];
+  const items = [...container.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]):not([type=hidden]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])')];
   if (!items.length) return;
   const first = items[0];
   const last = items[items.length - 1];
