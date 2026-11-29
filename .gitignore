@@ -58,3 +58,6 @@ logs/
 
 # --- Coverage / test output ---
 coverage/
+
+.vercel
+.env*

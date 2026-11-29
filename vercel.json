@@ -2,8 +2,9 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "framework": null,
   "installCommand": "npm install --prefix apps/api-js",
-  "buildCommand": "npm --prefix apps/api-js run generate",
+  "buildCommand": "npm --prefix apps/api-js run generate && if [ \"$VERCEL_ENV\" = production ]; then cd apps/api-js && DATABASE_URL=\"${DATABASE_URL_UNPOOLED:-$DATABASE_URL}\" npx prisma migrate deploy; fi",
   "outputDirectory": "apps/web-html",
+  "regions": ["sin1"],
   "functions": {
     "api/index.mjs": {
       "maxDuration": 60,
